@@ -1,0 +1,87 @@
+candidates = {
+    "Alice": {
+        "interests": {"python", "ai", "data"},
+        "recommended_roles": {"ML Engineer"}
+    },
+    "Bob": {
+        "interests": {"java", "backend", "systems"},
+        "recommended_roles": {"Backend Engineer"}
+    },
+    "Carol": {
+        "interests": {"python", "data", "analytics"},
+        "recommended_roles": set()
+    }
+}
+
+roles = {
+    "ML Engineer": {
+        "interests": {"python", "ai"},
+        "capacity": 2
+    },
+    "Backend Engineer": {
+        "interests": {"java", "systems"},
+        "capacity": 1
+    },
+    "Data Analyst": {
+        "interests": {"data", "analytics"},
+        "capacity": 1
+    }
+}
+def compatibility_score(candidate, role, role_name):
+    # Interest overlap score
+    interest_score = len(
+        candidate["interests"] & role["interests"]
+    ) * 10
+
+    # Recommendation bonus
+    recommendation_bonus = (
+        25 if role_name in candidate["recommended_roles"] else 0
+    )
+
+    return interest_score + recommendation_bonus
+def compatibility_score(candidate, role, role_name):
+    # Interest overlap score
+    interest_score = len(
+        candidate["interests"] & role["interests"]
+    ) * 10
+
+    # Recommendation bonus
+    recommendation_bonus = (
+        25 if role_name in candidate["recommended_roles"] else 0
+    )
+
+    return interest_score + recommendation_bonus
+def match_many_to_one(candidates, roles):
+    scored_pairs = []
+
+    # Score every candidate-role pair
+    for c_name, c_data in candidates.items():
+        for r_name, r_data in roles.items():
+            score = compatibility_score(c_data, r_data, r_name)
+            scored_pairs.append((score, c_name, r_name))
+
+    # Sort highest score first
+    scored_pairs.sort(reverse=True, key=lambda x: x[0])
+
+    assignments = {}
+    role_fill = {r: 0 for r in roles}
+
+    for score, candidate, role in scored_pairs:
+        if candidate in assignments:
+            continue
+
+        if role_fill[role] < roles[role]["capacity"]:
+            assignments[candidate] = {
+                "role": role,
+                "score": score
+            }
+            role_fill[role] += 1
+
+    return assignments
+results = match_many_to_one(candidates, roles)
+
+for candidate, info in results.items():
+    print(
+        f"{candidate} → {info['role']} "
+        f"(score: {info['score']})"
+    )
