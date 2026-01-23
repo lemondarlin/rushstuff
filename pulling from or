@@ -1,0 +1,61 @@
+import requests
+
+OMEGA_BASE_URL = "https://api.omegarecruit.com/v1"   # ← replace with real URL
+API_KEY = "YOUR_API_KEY_HERE"                        # ← secure this later
+
+headers = {
+    "Authorization": f"Bearer {API_KEY}",
+    "Content-Type": "application/json"
+}
+def get_all_pnms():
+    pnms = []
+    url = f"{OMEGA_BASE_URL}/pnms"  # ← confirm endpoint name
+
+    while url:
+        response = requests.get(url, headers=headers)
+        response.raise_for_status()
+        data = response.json()
+
+        pnms.extend(data["results"])     # common API pattern
+        url = data.get("next")           # handles pagination
+
+    return pnms
+def get_all_actives():
+    actives = []
+    url = f"{OMEGA_BASE_URL}/members?status=active"  # example filter
+
+    while url:
+        response = requests.get(url, headers=headers)
+        response.raise_for_status()
+        data = response.json()
+
+        actives.extend(data["results"])
+        url = data.get("next")
+
+    return actives
+def format_pnm(p):
+    return {
+        "id": p["id"],
+        "name": p["full_name"],
+        "hometown": p.get("hometown"),
+        "interests": p.get("interests", []),
+        "recommended_by": p.get("recommendations", [])
+    }
+
+
+def format_active(a):
+    return {
+        "id": a["id"],
+        "name": a["full_name"],
+        "hometown": a.get("hometown"),
+        "interests": a.get("interests", []),
+        "can_recruit": a.get("is_recruiter", True)
+    }
+raw_pnms = get_all_pnms()
+raw_actives = get_all_actives()
+
+pnms = [format_pnm(p) for p in raw_pnms]
+actives = [format_active(a) for a in raw_actives]
+
+# Now pass pnms and actives into your matching function
+matches = match_pnms_to_actives(pnms, actives)
