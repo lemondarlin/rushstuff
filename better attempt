@@ -1,0 +1,86 @@
+potential_new_members = {
+    "Emma": {
+        "interests": {"philanthropy", "leadership", "volunteering"},
+        "recommended_actives": {"Sophia"}
+    },
+    "Lily": {
+        "interests": {"fitness", "social_events", "leadership"},
+        "recommended_actives": set()
+    },
+    "Mia": {
+        "interests": {"academics", "philanthropy", "community"},
+        "recommended_actives": {"Olivia"}
+    }
+}
+
+active_members = {
+    "Sophia": {
+        "interests": {"philanthropy", "volunteering", "mentorship"},
+        "capacity": 2
+    },
+    "Olivia": {
+        "interests": {"academics", "community", "leadership"},
+        "capacity": 1
+    },
+    "Ava": {
+        "interests": {"fitness", "social_events", "wellness"},
+        "capacity": 2
+    }
+}
+def compatibility_score(pnm, active, active_name):
+    # Shared interests
+    interest_score = len(
+        pnm["interests"] & active["interests"]
+    ) * 10
+
+    # Recommendation bonus
+    recommendation_bonus = (
+        20 if active_name in pnm["recommended_actives"] else 0
+    )
+
+    return interest_score + recommendation_bonus
+def match_many_pnms_to_one_active(pnms, actives):
+    scored_pairs = []
+
+    # Score every PNM–active pair
+    for pnm_name, pnm_data in pnms.items():
+        for active_name, active_data in actives.items():
+            score = compatibility_score(
+                pnm_data,
+                active_data,
+                active_name
+            )
+            scored_pairs.append(
+                (score, pnm_name, active_name)
+            )
+
+    # Sort highest score first
+    scored_pairs.sort(reverse=True, key=lambda x: x[0])
+
+    assignments = {}
+    active_fill = {
+        a: 0 for a in actives
+    }
+
+    for score, pnm, active in scored_pairs:
+        if pnm in assignments:
+            continue  # PNM already placed
+
+        if active_fill[active] < actives[active]["capacity"]:
+            assignments[pnm] = {
+                "active": active,
+                "score": score
+            }
+            active_fill[active] += 1
+
+    return assignments
+results = match_many_pnms_to_one_active(
+    potential_new_members,
+    active_members
+)
+
+for pnm, info in results.items():
+    print(
+        f"{pnm} → {info['active']} "
+        f"(score: {info['score']})"
+    )
