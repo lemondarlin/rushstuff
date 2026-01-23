@@ -1,29 +1,29 @@
 potential_new_members = {
     "Emma": {
-        "interests": {"philanthropy", "leadership", "volunteering"},
+        "interests": {"philanthropy", "sitcoms", "volunteering"},
         "recommended_actives": {"Sophia"}
     },
     "Lily": {
-        "interests": {"fitness", "social_events", "leadership"},
+        "interests": {"fitness", "social_events", "reading"},
         "recommended_actives": set()
     },
     "Mia": {
-        "interests": {"academics", "philanthropy", "community"},
+        "interests": {"academics", "philanthropy", "gym"},
         "recommended_actives": {"Olivia"}
     }
 }
 
 active_members = {
     "Sophia": {
-        "interests": {"philanthropy", "volunteering", "mentorship"},
+        "interests": {"philanthropy", "volunteering", "reading"},
         "capacity": 2
     },
     "Olivia": {
-        "interests": {"academics", "community", "leadership"},
+        "interests": {"academics", "reading", "sitcoms"},
         "capacity": 1
     },
     "Ava": {
-        "interests": {"fitness", "social_events", "wellness"},
+        "interests": {"gym", "social_events", "wellness"},
         "capacity": 2
     }
 }
