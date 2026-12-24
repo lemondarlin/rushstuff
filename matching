@@ -1,0 +1,142 @@
+import pandas as pd
+from ortools.sat.python import cp_model
+
+def generate_round_schedule_manual(pnms, bump_groups, past_matches=None, output_file="round1_schedule.xlsx", round_name="Round 1"):
+    if past_matches is None:
+        past_matches = {}
+
+    # Flatten bump_groups dictionary into a single list of all sisters
+    sisters = [sister for group_sisters in bump_groups.values() for sister in group_sisters]
+    group_names = list(bump_groups.keys())
+
+    slots = [1, 2, 3]
+    model = cp_model.CpModel()
+
+    # Decision variables:
+    # x[p, s, t] = 1 if PNM p talks to Sister s in Slot t
+    x = {}
+    for p in pnms:
+        for s in sisters:
+            for t in slots:
+                x[(p, s, t)] = model.NewBoolVar(f"x_{p}_{s}_{t}")
+
+    # g[p, grp] = 1 if PNM p is assigned to Bump Group grp for this round
+    g = {}
+    for p in pnms:
+        for grp in group_names:
+            g[(p, grp)] = model.NewBoolVar(f"g_{p}_{grp}")
+
+    # --- CONSTRAINTS ---
+
+    # 1. Each PNM is assigned to exactly one 5-person bump group per round
+    for p in pnms:
+        model.Add(sum(g[(p, grp)] for grp in group_names) == 1)
+
+    # 2. Max 4 PNMs per 5-person bump group (ensures 1 sister can float/rest per slot)
+    for grp in group_names:
+        model.Add(sum(g[(p, grp)] for p in pnms) <= 4)
+
+    # 3. Zero idle time for PNMs: every PNM talks to exactly 1 sister in every slot
+    for p in pnms:
+        for t in slots:
+            model.Add(sum(x[(p, s, t)] for s in sisters) == 1)
+
+    # 4. Sister capacity: each sister talks to at most 1 PNM per slot
+    for s in sisters:
+        for t in slots:
+            model.Add(sum(x[(p, s, t)] for p in pnms) <= 1)
+
+    # 5. Each PNM talks to 3 DISTINCT sisters within their assigned bump group
+    for p in pnms:
+        for grp in group_names:
+            grp_sisters = bump_groups[grp]
+            model.Add(
+                sum(x[(p, s, t)] for s in grp_sisters for t in slots) == 3 * g[(p, grp)]
+            )
+            for s in grp_sisters:
+                model.Add(sum(x[(p, s, t)] for t in slots) <= 1)
+
+    # 6. Prevent repeat conversations from previous rounds
+    for p in pnms:
+        for s in past_matches.get(p, []):
+            if s in sisters:
+                for t in slots:
+                    model.Add(x[(p, s, t)] == 0)
+
+    # --- SOLVE ---
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = 30.0
+    status = solver.Solve(model)
+
+    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        raise ValueError("No valid schedule found. Ensure Total PNMs <= 4 * Number of Bump Groups.")
+
+    # --- FORMAT & EXPORT RESULTS ---
+    pnm_schedule = []
+    for p in pnms:
+        assigned_grp = next(grp for grp in group_names if solver.Value(g[(p, grp)]) == 1)
+        row = {"PNM_Name": p, "Bump_Group": assigned_grp}
+        talked_to = list(past_matches.get(p, []))
+        for t in slots:
+            matched_sister = next(s for s in sisters if solver.Value(x[(p, s, t)]) == 1)
+            row[f"Slot_{t}"] = matched_sister
+            talked_to.append(matched_sister)
+        row["All_Sisters_Talked_To"] = ", ".join(talked_to)
+        pnm_schedule.append(row)
+
+    sister_schedule = []
+    for grp in group_names:
+        for s in bump_groups[grp]:
+            row = {"Bump_Group": grp, "Sister_Name": s}
+            for t in slots:
+                matched_pnm = next((p for p in pnms if solver.Value(x[(p, s, t)]) == 1), "IDLE / FLOAT")
+                row[f"Slot_{t}"] = matched_pnm
+            sister_schedule.append(row)
+
+    pnm_df = pd.DataFrame(pnm_schedule)
+    sister_df = pd.DataFrame(sister_schedule)
+
+    # Print quick preview to console
+    print(f"\n--- {round_name} PNM SCHEDULE ---")
+    print(pnm_df.to_string(index=False))
+
+    # Save to Excel
+    with pd.ExcelWriter(output_file, engine="openpyxl") as writer:
+        pnm_df.to_excel(writer, sheet_name=f"{round_name}_PNMs", index=False)
+        sister_df.to_excel(writer, sheet_name=f"{round_name}_Sisters", index=False)
+
+    print(f"\nSchedule successfully saved to {output_file}")
+
+
+if __name__ == "__main__":
+    # 1. MANUALLY ENTER YOUR PNM LIST HERE
+    pnm_list = [
+        "PNM 1 - Emma",
+        "PNM 2 - Olivia",
+        "PNM 3 - Ava",
+        "PNM 4 - Sophia",
+        "PNM 5 - Isabella",
+        "PNM 6 - Mia",
+        "PNM 7 - Charlotte",
+        "PNM 8 - Amelia",
+    ]
+
+    # 2. MANUALLY ENTER YOUR 5-PERSON ACTIVE SISTER BUMP GROUPS HERE
+    # (Need at least 1 group of 5 sisters for every 4 PNMs)
+    active_bump_groups = {
+        "Group 1": ["Sienna", "Olivia", "brasen", "lily", "joanna"],
+        "Group 2": ["kelsey", "molly", "gracey", "elizabeth f", "natalie"],
+    }
+
+    # 3. OPTIONAL: ENTER PAST MATCHUPS FOR ROUND 2+ TO AVOID REPEATS
+    previous_round_matches = {
+        # "PNM 1 - Emma": ["Sister A1", "Sister A2", "Sister A3"],
+    }
+
+    generate_round_schedule_manual(
+        pnms=pnm_list,
+        bump_groups=active_bump_groups,
+        past_matches=previous_round_matches,
+        output_file="round1_schedule.xlsx",
+        round_name="Round 1"
+    )
